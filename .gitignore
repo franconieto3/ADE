@@ -1,0 +1,23 @@
+# --- Datos ---
+# Ignorar todo el contenido de data/ pero conservar la estructura de carpetas
+# (cada carpeta lleva un archivo .gitkeep vacío para que git la registre).
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# --- Python / Jupyter ---
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# --- Entornos virtuales ---
+.venv/
+venv/
+env/
+
+# --- Sistema operativo / editores ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
