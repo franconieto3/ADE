@@ -202,4 +202,3 @@ def jeffries_matusita(X1, X2):
     t2 = 0.5 * (logdet_S - 0.5 * (logdet_S1 + logdet_S2))
     B  = t1 + t2
     return 2 * (1 - np.exp(-B))
-
