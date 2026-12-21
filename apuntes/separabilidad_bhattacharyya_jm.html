@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Separabilidad: distancia de Bhattacharyya y Jeffries-Matusita</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff;
+    --ink: #191919; --ink2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --neutral: #8a8a8a;
+    --band: #f4f4f4; --band2: #ebebeb; --code: #f2f2f2;
+    --callout: #fff7e6; --callout-b: #f2a600;
+    --note: #eef5fd; --note-b: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919;
+      --ink: #efefef; --ink2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --neutral: #8c8c8c;
+      --band: #202020; --band2: #292929; --code: #222222;
+      --callout: #2a2414; --callout-b: #d28e05;
+      --note: #142130; --note-b: #338ced;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.65; font-size: 16px;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  .sub { color: var(--ink2); margin: 0 0 24px; }
+  nav.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 20px; }
+  nav.toc ol { margin: 6px 0; padding-left: 20px; }
+  nav.toc a { color: var(--ink); }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 14px; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 10px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  math[display="block"] { margin: 14px 0; font-size: 1.12em; overflow-x: auto; overflow-y: hidden; }
+  .callout { border-left: 4px solid var(--callout-b); background: var(--callout); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 18px 0; }
+  .note { border-left: 4px solid var(--note-b); background: var(--note); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 18px 0; }
+  .callout p, .note p { margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 15px; background: var(--surface); }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--ink2); font-weight: 600; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.nw { white-space: nowrap; }
+
+  /* ---- figuras ---- */
+  figure.viz { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px 14px; margin: 22px 0; }
+  figure.viz figcaption { color: var(--ink2); font-size: 14px; margin-top: 10px; }
+  .fig-title { font-weight: 600; margin: 0 0 10px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-bottom: 10px; font-size: 14px; }
+  .controls label { display: flex; align-items: center; gap: 8px; color: var(--ink2); }
+  .controls input[type=range] { width: 120px; accent-color: var(--s1); }
+  .controls output { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 38px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  button { font: inherit; font-size: 14px; color: var(--ink); background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  button:hover { background: var(--band); }
+  button[aria-pressed="true"] { background: var(--band2); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink2); margin: 4px 0 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .key { display: inline-block; width: 18px; height: 0; border-top: 2px solid; }
+  .key.dash { border-top-style: dashed; }
+  .key.fill { height: 10px; border: none; border-radius: 2px; }
+  .k1 { border-color: var(--s1); } .k2 { border-color: var(--s2); } .k3 { border-color: var(--s3); } .kn { border-color: var(--neutral); }
+  .key.fill.k3 { background: var(--s3); opacity: .45; } .key.fill.kn { background: var(--neutral); opacity: .35; }
+  .plotwrap { position: relative; }
+  .plotwrap svg { display: block; width: 100%; height: auto; touch-action: none; }
+  .tooltip { position: absolute; display: none; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; z-index: 2; }
+  .tooltip .tt-title { color: var(--ink2); margin-bottom: 2px; }
+  .tooltip .row { display: flex; align-items: center; gap: 6px; }
+  .tooltip strong { font-variant-numeric: tabular-nums; }
+  .tooltip .row span.lab { color: var(--ink2); }
+  .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 12px; }
+  .stat { border-top: 1px solid var(--border); padding-top: 6px; }
+  .stat .k { font-size: 12px; color: var(--ink2); line-height: 1.3; }
+  .stat .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; font-size: 12px; color: var(--ink2); border: 1px dashed var(--axis); border-radius: 6px; padding: 2px 8px; margin-bottom: 8px; }
+  .two { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
+
+  /* ---- marcas SVG ---- */
+  svg .gridl { stroke: var(--grid); stroke-width: 1; }
+  svg .base { stroke: var(--axis); stroke-width: 1; }
+  svg .tick { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  svg .atitle { fill: var(--ink2); font-size: 12px; }
+  svg .c1 { stroke: var(--s1); fill: none; stroke-width: 2; }
+  svg .c2 { stroke: var(--s2); fill: none; stroke-width: 2; }
+  svg .c3 { stroke: var(--s3); fill: none; stroke-width: 2; }
+  svg .cn { stroke: var(--neutral); fill: none; stroke-width: 2; }
+  svg .dash { stroke-dasharray: 6 4; }
+  svg .ov { fill: var(--s3); fill-opacity: .35; stroke: var(--s3); stroke-width: 2; }
+  svg .an { fill: var(--neutral); fill-opacity: .25; stroke: none; }
+  svg .lbl { fill: var(--ink); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+  svg .lbl2 { fill: var(--ink2); font-size: 11px; }
+  svg .xhair { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+  svg .bandA { fill: var(--band); } svg .bandB { fill: var(--band2); }
+  svg .marker { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+  svg .guide { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 3 3; }
+  svg .p1 { fill: var(--s1); fill-opacity: .55; stroke: var(--surface); stroke-width: .8; }
+  svg .p2 { fill: var(--s2); fill-opacity: .55; stroke: var(--surface); stroke-width: .8; }
+  svg .mean { stroke: var(--ink); stroke-width: 2.5; }
+  svg .arrow { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Separabilidad entre clases: distancia de Bhattacharyya y Jeffries-Matusita</h1>
+<p class="sub">Apunte complementario a NB05, sección 5. Las figuras son interactivas: mové los controles, usá los botones de animación y pasá el cursor sobre los gráficos.</p>
+
+<nav class="toc">
+  <strong>Contenido</strong>
+  <ol>
+    <li><a href="#s1">La pregunta: ¿cuánto se pisan dos clases?</a></li>
+    <li><a href="#s2">El coeficiente y la distancia de Bhattacharyya</a></li>
+    <li><a href="#s3">Fórmula cerrada para dos gaussianas</a></li>
+    <li><a href="#s4">El caso multivariado: covarianza y Mahalanobis</a></li>
+    <li><a href="#s5">Jeffries-Matusita: la versión acotada</a></li>
+    <li><a href="#s6">Ejemplo: por qué dividir <code>rural</code> mejoró la JM</a></li>
+    <li><a href="#s7">Propiedades y limitaciones</a></li>
+    <li><a href="#s8">Resumen y referencias</a></li>
+  </ol>
+</nav>
+
+<!-- ===================================================================== -->
+<h2 id="s1">1. La pregunta: ¿cuánto se pisan dos clases?</h2>
+
+<p>Cada clase de cobertura (agua, bosque, humedal…) no es un punto en el espacio de features sino una <strong>nube de píxeles</strong>: una distribución de probabilidad. Si las nubes de dos clases se superponen, hay píxeles cuyos valores son compatibles con ambas, y para esos píxeles <em>ningún</em> clasificador puede acertar siempre. Esa superposición pone un piso al error, que se conoce como <strong>error de Bayes</strong>: el error del mejor clasificador posible.</p>
+
+<p>La distancia entre las medias no alcanza para medir esa superposición. Dos clases con medias separadas por 0.1 en NDVI están bien separadas si cada una tiene un desvío de 0.01, y casi superpuestas si el desvío es 0.1. Lo que hace falta es comparar las <strong>distribuciones completas</strong>: dónde están, cuánto se dispersan y en qué dirección. Eso es lo que miden Bhattacharyya y Jeffries-Matusita.</p>
+
+<!-- ===================================================================== -->
+<h2 id="s2">2. El coeficiente y la distancia de Bhattacharyya</h2>
+
+<p>Sean <i>p</i>(<i>x</i>) y <i>q</i>(<i>x</i>) las densidades de dos clases. El <strong>coeficiente de Bhattacharyya</strong> (1943) mide cuánto se superponen:</p>
+
+<math display="block">
+  <mrow>
+    <mi>BC</mi><mo>=</mo>
+    <mo>∫</mo>
+    <msqrt><mrow><mi>p</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mspace width="0.15em"/><mi>q</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow></msqrt>
+    <mspace width="0.2em"/><mi>d</mi><mi>x</mi>
+  </mrow>
+</math>
+
+<p>La idea es simple. En cada valor <i>x</i> se toma la <strong>media geométrica</strong> de las dos densidades, <math><msqrt><mrow><mi>p</mi><mi>q</mi></mrow></msqrt></math>. Esa media es grande solo donde <em>las dos</em> densidades son grandes a la vez, y es cero donde cualquiera de ellas vale cero. Al integrar se obtiene el "área compartida":</p>
+<ul>
+  <li><strong>BC = 1</strong> si las distribuciones son idénticas (porque <math><mo>∫</mo><mi>p</mi><mo>=</mo><mn>1</mn></math>).</li>
+  <li><strong>BC = 0</strong> si no comparten ningún valor posible.</li>
+</ul>
+
+<p>Como es más cómodo trabajar con una <em>distancia</em> (0 = iguales, crece al separarse), se define la <strong>distancia de Bhattacharyya</strong>:</p>
+
+<math display="block">
+  <mrow><mi>B</mi><mo>=</mo><mo>−</mo><mi>ln</mi><mspace width="0.15em"/><mi>BC</mi></mrow>
+</math>
+
+<p>Cuando BC va de 1 a 0, <i>B</i> va de 0 a ∞. En la figura 1 el área verde es exactamente <math><msqrt><mrow><mi>p</mi><mi>q</mi></mrow></msqrt></math>, y su área es BC.</p>
+
+<figure class="viz" id="fig1">
+  <p class="fig-title">Figura 1 · Dos clases gaussianas y su superposición de Bhattacharyya</p>
+  <div class="controls">
+    <label>μ₁ <input type="range" id="f1-m1" min="-2" max="6" step="0.05"><output id="f1-m1-v"></output></label>
+    <label>σ₁ <input type="range" id="f1-s1" min="0.3" max="3" step="0.05"><output id="f1-s1-v"></output></label>
+    <label>μ₂ <input type="range" id="f1-m2" min="-2" max="6" step="0.05"><output id="f1-m2-v"></output></label>
+    <label>σ₂ <input type="range" id="f1-s2" min="0.3" max="3" step="0.05"><output id="f1-s2-v"></output></label>
+  </div>
+  <div class="btns">
+    <button id="f1-a1">▶ Animar: separar las medias</button>
+    <button id="f1-a2">▶ Animar: mismo centro, distinta forma</button>
+    <button id="f1-reset">Restablecer</button>
+  </div>
+  <div class="legend">
+    <span><i class="key k1"></i>p(x), clase 1</span>
+    <span><i class="key k2"></i>q(x), clase 2</span>
+    <span><i class="key fill k3"></i>√(p·q): su área es BC</span>
+  </div>
+  <div class="plotwrap"><svg id="f1svg" viewBox="0 0 760 300" role="img" aria-label="Densidades de dos clases gaussianas y el área de superposición"></svg><div class="tooltip" id="f1tip"></div></div>
+  <div class="readout">
+    <div class="stat"><div class="k">BC (integral numérica)</div><div class="v" id="f1-bc"></div></div>
+    <div class="stat"><div class="k">B = término de medias</div><div class="v" id="f1-t1"></div></div>
+    <div class="stat"><div class="k">+ término de formas</div><div class="v" id="f1-t2"></div></div>
+    <div class="stat"><div class="k">= B (fórmula cerrada)</div><div class="v" id="f1-b"></div></div>
+    <div class="stat"><div class="k">control: e<sup>−B</sup> (debe dar BC)</div><div class="v" id="f1-eb"></div></div>
+    <div class="stat"><div class="k">JM = 2(1 − e<sup>−B</sup>)</div><div class="v" id="f1-jm"></div></div>
+  </div>
+  <figcaption>BC se calcula integrando numéricamente el área verde, y B con la fórmula cerrada de la sección 3. Que e<sup>−B</sup> coincida con BC confirma que las dos definiciones son la misma cosa.</figcaption>
+</figure>
+
+<!-- ===================================================================== -->
+<h2 id="s3">3. Fórmula cerrada para dos gaussianas</h2>
+
+<p>En general la integral de BC hay que calcularla numéricamente. Pero si se supone que cada clase es <strong>gaussiana</strong>, tiene solución exacta. En una dimensión, con clases <math><mi mathvariant="script">N</mi><mo stretchy="false">(</mo><msub><mi>μ</mi><mn>1</mn></msub><mo>,</mo><msubsup><mi>σ</mi><mn>1</mn><mn>2</mn></msubsup><mo stretchy="false">)</mo></math> y <math><mi mathvariant="script">N</mi><mo stretchy="false">(</mo><msub><mi>μ</mi><mn>2</mn></msub><mo>,</mo><msubsup><mi>σ</mi><mn>2</mn><mn>2</mn></msubsup><mo stretchy="false">)</mo></math>:</p>
+
+<math display="block">
+  <mrow>
+    <mi>B</mi><mo>=</mo>
+    <munder><munder accentunder="true"><mfrac><msup><mrow><mo stretchy="false">(</mo><msub><mi>μ</mi><mn>1</mn></msub><mo>−</mo><msub><mi>μ</mi><mn>2</mn></msub><mo stretchy="false">)</mo></mrow><mn>2</mn></msup><mrow><mn>4</mn><mo stretchy="false">(</mo><msubsup><mi>σ</mi><mn>1</mn><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>σ</mi><mn>2</mn><mn>2</mn></msubsup><mo stretchy="false">)</mo></mrow></mfrac><mo>⏟</mo></munder><mtext>término de medias</mtext></munder>
+    <mo>+</mo>
+    <munder><munder accentunder="true"><mrow><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ln</mi><mfrac><mrow><msubsup><mi>σ</mi><mn>1</mn><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>σ</mi><mn>2</mn><mn>2</mn></msubsup></mrow><mrow><mn>2</mn><msub><mi>σ</mi><mn>1</mn></msub><msub><mi>σ</mi><mn>2</mn></msub></mrow></mfrac></mrow><mo>⏟</mo></munder><mtext>término de formas</mtext></munder>
+  </mrow>
+</math>
+
+<p>Los dos términos responden a preguntas distintas:</p>
+<ul>
+  <li><strong>Término de medias.</strong> Es la distancia entre los centros <em>medida en unidades de dispersión</em>, al cuadrado. Separar las medias suma; aumentar la dispersión resta. Es una distancia de Mahalanobis (sección 4).</li>
+  <li><strong>Término de formas.</strong> Compara las varianzas. Vale 0 si σ₁ = σ₂ y crece cuanto más distintas son. Por eso <strong>dos clases con la misma media pueden tener B &gt; 0</strong>: una concentrada y otra dispersa son distinguibles, porque los valores alejados del centro delatan a la clase dispersa.</li>
+</ul>
+
+<div class="note">
+  <p><strong>Para probar en la figura 1:</strong></p>
+  <p>• <em>Separar las medias</em>: el área verde se achica y el término de medias crece con el cuadrado de la separación, mientras el término de formas queda en 0.</p>
+  <p>• <em>Mismo centro, distinta forma</em>: el término de medias queda en 0 y aun así B crece. La JM sube despacio, porque distinguir clases solo por la forma es difícil.</p>
+  <p>• Fijá μ₂ − μ₁ = 2 y subí los dos σ: la misma distancia entre medias pierde separabilidad.</p>
+</div>
+
+<!-- ===================================================================== -->
+<h2 id="s4">4. El caso multivariado: covarianza y Mahalanobis</h2>
+
+<p>Con <i>d</i> features (6 en NB05), cada clase se modela como una gaussiana multivariada <math><mi mathvariant="script">N</mi><mo stretchy="false">(</mo><msub><mi>μ</mi><mi>k</mi></msub><mo>,</mo><msub><mi>Σ</mi><mi>k</mi></msub><mo stretchy="false">)</mo></math>, donde μ<sub>k</sub> es el vector de medias (la firma espectral) y Σ<sub>k</sub> la matriz de covarianza (la forma de la nube). La fórmula es la misma que en 1D, con matrices en lugar de números:</p>
+
+<math display="block">
+  <mrow>
+    <mi>B</mi><mo>=</mo>
+    <mfrac><mn>1</mn><mn>8</mn></mfrac>
+    <msup><mrow><mo stretchy="false">(</mo><msub><mi>μ</mi><mn>1</mn></msub><mo>−</mo><msub><mi>μ</mi><mn>2</mn></msub><mo stretchy="false">)</mo></mrow><mi>T</mi></msup>
+    <msup><mover><mi>Σ</mi><mo>¯</mo></mover><mrow><mo>−</mo><mn>1</mn></mrow></msup>
+    <mo stretchy="false">(</mo><msub><mi>μ</mi><mn>1</mn></msub><mo>−</mo><msub><mi>μ</mi><mn>2</mn></msub><mo stretchy="false">)</mo>
+    <mo>+</mo>
+    <mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ln</mi>
+    <mfrac><mrow><mo>det</mo><mover><mi>Σ</mi><mo>¯</mo></mover></mrow><msqrt><mrow><mo>det</mo><msub><mi>Σ</mi><mn>1</mn></msub><mspace width="0.2em"/><mo>det</mo><msub><mi>Σ</mi><mn>2</mn></msub></mrow></msqrt></mfrac>
+    <mo>,</mo><mspace width="1em"/>
+    <mover><mi>Σ</mi><mo>¯</mo></mover><mo>=</mo><mfrac><mrow><msub><mi>Σ</mi><mn>1</mn></msub><mo>+</mo><msub><mi>Σ</mi><mn>2</mn></msub></mrow><mn>2</mn></mfrac>
+  </mrow>
+</math>
+
+<p>Pieza por pieza:</p>
+<ul>
+  <li><strong>Primer término.</strong> <math><msup><mi>Δ</mi><mi>T</mi></msup><msup><mover><mi>Σ</mi><mo>¯</mo></mover><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>Δ</mi></math> es la <strong>distancia de Mahalanobis</strong> al cuadrado entre las medias. Mide la separación en cada dirección <em>dividida por la dispersión en esa dirección</em>, y por eso tiene en cuenta las correlaciones. Si con 1D se reemplaza Σ̄ por (σ₁² + σ₂²)/2, se recupera el término de medias de la sección 3.</li>
+  <li><strong>Segundo término.</strong> El determinante de una covarianza es proporcional al <em>volumen</em> del elipsoide que forma la nube. El cociente compara el volumen de la covarianza promedio con la media geométrica de los dos volúmenes: es 1 (y el log es 0) solo si Σ₁ = Σ₂. Detecta diferencias de tamaño, de elongación y de orientación.</li>
+</ul>
+
+<p>La consecuencia más importante del primer término se ve en la figura 2. Las dos clases están siempre a la <strong>misma distancia euclídea</strong>, pero la separabilidad cambia por completo según cómo estén orientadas las nubes respecto del vector que une las medias:</p>
+
+<figure class="viz" id="fig3">
+  <p class="fig-title">Figura 2 · Misma distancia euclídea, separabilidad muy distinta</p>
+  <div class="controls">
+    <label>Distancia entre medias <input type="range" id="f3-d" min="0" max="5" step="0.05"><output id="f3-d-v"></output></label>
+    <label>Orientación θ <input type="range" id="f3-th" min="0" max="180" step="1"><output id="f3-th-v"></output></label>
+    <label>Elongación (cociente de varianzas) <input type="range" id="f3-r" min="1" max="16" step="0.1"><output id="f3-r-v"></output></label>
+  </div>
+  <div class="btns">
+    <button id="f3-a1">▶ Animar: rotar las nubes</button>
+    <button id="f3-reset">Restablecer</button>
+  </div>
+  <div class="two">
+    <div>
+      <span class="badge">Puntos simulados (ilustrativo)</span>
+      <div class="legend">
+        <span><i class="key k1"></i>clase 1 (elipses de 1σ y 2σ)</span>
+        <span><i class="key k2"></i>clase 2</span>
+      </div>
+      <div class="plotwrap"><svg id="f3svg" viewBox="0 0 520 390" role="img" aria-label="Dos nubes de puntos bidimensionales con elipses de covarianza"></svg><div class="tooltip" id="f3tip"></div></div>
+    </div>
+    <div>
+      <div class="readout" style="grid-template-columns: 1fr 1fr; margin-top: 34px;">
+        <div class="stat"><div class="k">Distancia euclídea entre medias</div><div class="v" id="f3-de"></div></div>
+        <div class="stat"><div class="k">Distancia de Mahalanobis</div><div class="v" id="f3-dm"></div></div>
+        <div class="stat"><div class="k">B = D<sub>M</sub>² / 8</div><div class="v" id="f3-b"></div></div>
+        <div class="stat"><div class="k">JM</div><div class="v" id="f3-jm"></div></div>
+      </div>
+      <p style="font-size:14px;color:var(--ink2);margin-top:14px">Las dos clases comparten la misma covarianza (y el mismo determinante, para cualquier elongación), así que el término de formas vale 0 y toda la separabilidad viene del término de medias.</p>
+      <p style="font-size:14px;color:var(--ink2)">Pasá el cursor sobre el gráfico: el tooltip da la distancia de Mahalanobis del cursor a cada clase. Con covarianzas iguales, la clase más probable es la de menor distancia de Mahalanobis, aunque sea la más lejana en distancia euclídea.</p>
+    </div>
+  </div>
+  <figcaption>Con θ = 0° las nubes se estiran <em>a lo largo</em> del vector que une las medias: se pisan y la JM es baja. Con θ = 90° se estiran en la dirección perpendicular: la misma separación euclídea queda "en la dirección angosta" y la JM se acerca a 2.</figcaption>
+</figure>
+
+<p>Esto explica una observación del ejercicio 2c de NB05: <strong>RA y bosque</strong> tienen NDVI y NDWI casi idénticos y se diferencian en el brillo. En el espacio NDVI + NDWI su JM es 0.178; con las 6 features sube a 1.833, porque las bandas aportan una dirección en la que la diferencia de medias es grande comparada con la dispersión.</p>
+
+<h3>De la fórmula al código de NB05</h3>
+<pre><code>delta = mu1 - mu2
+S     = (S1 + S2) / 2                       # Σ̄
+t1 = 0.125 * delta @ np.linalg.solve(S, delta)   # (1/8) Δᵀ Σ̄⁻¹ Δ  (sin invertir Σ̄)
+t2 = 0.5 * (logdet_S - 0.5 * (logdet_S1 + logdet_S2))
+     # ½ ln[det Σ̄ / √(det Σ₁ det Σ₂)] escrito con logaritmos
+B  = t1 + t2
+return 2 * (1 - np.exp(-B))                 # JM</code></pre>
+<p><code>np.linalg.solve(S, delta)</code> calcula Σ̄⁻¹Δ sin invertir la matriz, que es más estable. <code>slogdet</code> devuelve directamente el logaritmo del determinante: con NDVI y NDWI correlacionados en −0.996, las covarianzas son casi singulares y sus determinantes son tan chicos que <code>det</code> los redondearía a 0.</p>
+
+<!-- ===================================================================== -->
+<h2 id="s5">5. Jeffries-Matusita: la versión acotada</h2>
+
+<p><i>B</i> no tiene techo, y eso es un problema práctico. Pasar de B = 5 a B = 50 parece un cambio enorme, pero en los dos casos las clases ya son prácticamente disjuntas y el error de clasificación es casi el mismo (≈ 0). Un promedio de B sobre varios pares de clases quedaría dominado por los pares que ya están perfectamente separados.</p>
+
+<p>La <strong>distancia de Jeffries-Matusita</strong> resuelve esto midiendo la diferencia entre las raíces de las densidades:</p>
+
+<math display="block">
+  <mrow>
+    <mi>JM</mi><mo>=</mo>
+    <mo>∫</mo><msup><mrow><mo>(</mo><msqrt><mrow><mi>p</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow></msqrt><mo>−</mo><msqrt><mrow><mi>q</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow></msqrt><mo>)</mo></mrow><mn>2</mn></msup><mi>d</mi><mi>x</mi>
+  </mrow>
+</math>
+
+<p>Desarrollando el cuadrado aparece BC, y con eso la relación con <i>B</i>:</p>
+
+<math display="block">
+  <mrow>
+    <mi>JM</mi><mo>=</mo>
+    <munder><munder accentunder="true"><mrow><mo>∫</mo><mi>p</mi></mrow><mo>⏟</mo></munder><mn>1</mn></munder><mo>+</mo>
+    <munder><munder accentunder="true"><mrow><mo>∫</mo><mi>q</mi></mrow><mo>⏟</mo></munder><mn>1</mn></munder><mo>−</mo>
+    <mn>2</mn><munder><munder accentunder="true"><mrow><mo>∫</mo><msqrt><mrow><mi>p</mi><mi>q</mi></mrow></msqrt></mrow><mo>⏟</mo></munder><mi>BC</mi></munder>
+    <mo>=</mo><mn>2</mn><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>BC</mi><mo stretchy="false">)</mo>
+    <mo>=</mo><mn>2</mn><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>B</mi></mrow></msup><mo stretchy="false">)</mo>
+  </mrow>
+</math>
+
+<p>JM es entonces una transformación monótona de <i>B</i> que <strong>satura en 2</strong>: cerca de B = 0 es casi lineal (JM ≈ 2B) y para B grande se aplana. La saturación es justamente lo buscado. Swain &amp; Davis (1978) mostraron que la JM sigue la exactitud de clasificación mucho mejor que las distancias sin cota: una vez que dos clases están bien separadas, separarlas más no reduce el error.</p>
+
+<figure class="viz" id="fig2">
+  <p class="fig-title">Figura 3 · JM en función de B (conectada con la figura 1)</p>
+  <div class="legend">
+    <span><i class="key k1"></i><span>JM = 2(1 − e<sup>−B</sup>)</span></span>
+    <span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" style="fill:var(--ink)"/></svg>estado actual de la figura 1</span>
+  </div>
+  <div class="plotwrap"><svg id="f2svg" viewBox="0 0 760 280" role="img" aria-label="Curva de Jeffries-Matusita en función de la distancia de Bhattacharyya"></svg><div class="tooltip" id="f2tip"></div></div>
+  <figcaption>Las franjas son las categorías de interpretación de la tabla de NB05. Al mover la figura 1, el punto se desplaza sobre la curva. Pasá el cursor para ver las cotas del error de Bayes en cada punto.</figcaption>
+</figure>
+
+<h3>La conexión con el error de clasificación</h3>
+<p>BC acota el error del clasificador óptimo de Bayes para dos clases con probabilidades a priori P₁ y P₂ (Kailath, 1967):</p>
+
+<math display="block">
+  <mrow>
+    <mfrac><mn>1</mn><mn>2</mn></mfrac><mrow><mo>(</mo><mn>1</mn><mo>−</mo><msqrt><mrow><mn>1</mn><mo>−</mo><mn>4</mn><msub><mi>P</mi><mn>1</mn></msub><msub><mi>P</mi><mn>2</mn></msub><msup><mi>BC</mi><mn>2</mn></msup></mrow></msqrt><mo>)</mo></mrow>
+    <mo>≤</mo><msub><mi>P</mi><mi>e</mi></msub><mo>≤</mo>
+    <msqrt><mrow><msub><mi>P</mi><mn>1</mn></msub><msub><mi>P</mi><mn>2</mn></msub></mrow></msqrt><mspace width="0.15em"/><mi>BC</mi>
+  </mrow>
+</math>
+
+<p>Con clases equiprobables (P₁ = P₂ = ½), la cota superior es <math><msub><mi>P</mi><mi>e</mi></msub><mo>≤</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mi>e</mi><mrow><mo>−</mo><mi>B</mi></mrow></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>−</mo><mfrac><mi>JM</mi><mn>4</mn></mfrac></math>, que es la fórmula que aparece en NB05. Hay que leerla como una garantía: <em>el error óptimo no supera este valor</em>, aunque puede ser menor.</p>
+
+<div class="callout">
+  <p><strong>Ojo con la tabla de NB05.</strong> Si se aplica la cota <math><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>−</mo><mfrac><mi>JM</mi><mn>4</mn></mfrac></math> a los bordes de cada franja, los valores son distintos de los que muestra la tabla:</p>
+  <table>
+    <thead><tr><th>JM</th><th>Tabla de NB05</th><th class="num">Cota superior ½ − JM/4</th></tr></thead>
+    <tbody>
+      <tr><td>0.0 – 1.0</td><td>≥ 19%</td><td class="num">50% – 25%</td></tr>
+      <tr><td>1.0 – 1.7</td><td>5 – 19%</td><td class="num">25% – 7.5%</td></tr>
+      <tr><td>1.7 – 1.9</td><td>1.7 – 5%</td><td class="num">7.5% – 2.5%</td></tr>
+      <tr><td>1.9 – 2.0</td><td>&lt; 1.7%</td><td class="num">2.5% – 0%</td></tr>
+    </tbody>
+  </table>
+  <p>Las categorías cualitativas (confundidas, moderada, buena, excelente) siguen siendo una guía razonable, pero los porcentajes no salen de la fórmula que se cita. Además se trata de una cota <em>superior</em>: "≥ 19%" debería leerse como "la cota no garantiza menos de 25%", no como "el error es al menos 19%".</p>
+</div>
+
+<div class="note">
+  <p><strong>Dos convenciones.</strong> Parte de la bibliografía (por ejemplo, ediciones anteriores de Richards &amp; Jia) define la JM como la <em>raíz</em> de la integral anterior, <math><msqrt><mrow><mn>2</mn><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>B</mi></mrow></msup><mo stretchy="false">)</mo></mrow></msqrt></math>, con rango [0, √2 ≈ 1.414]. NB05 usa la versión sin raíz, con rango [0, 2]. Antes de comparar valores con un paper, conviene fijarse cuál usa.</p>
+</div>
+
+<!-- ===================================================================== -->
+<h2 id="s6">6. Ejemplo: por qué dividir <code>rural</code> mejoró la JM</h2>
+
+<p>En NB05 la JM entre <code>humedal</code> y <code>rural</code> pasó de 1.48 a 1.85 (con RA) y 1.92 (con RB) al dividir la clase. La figura 4 muestra el mecanismo en una sola feature, el NDVI:</p>
+
+<figure class="viz" id="fig4">
+  <p class="fig-title">Figura 4 · Humedal contra rural en NDVI: una clase bimodal contra dos unimodales</p>
+  <span class="badge">Ilustrativo: densidades simuladas con medias y desvíos aproximados de NB05, solo NDVI</span>
+  <div class="btns" role="group" aria-label="Modo">
+    <button id="f4-one" aria-pressed="true">rural como una sola clase</button>
+    <button id="f4-two" aria-pressed="false">rural dividida en RA y RB</button>
+  </div>
+  <div class="legend" id="f4-legend"></div>
+  <div class="plotwrap"><svg id="f4svg" viewBox="0 0 760 280" role="img" aria-label="Densidades de NDVI de humedal y rural"></svg><div class="tooltip" id="f4tip"></div></div>
+  <div class="readout" id="f4-readout"></div>
+  <figcaption id="f4-cap"></figcaption>
+</figure>
+
+<p>La lección tiene dos partes:</p>
+<ol>
+  <li><strong>Una gaussiana no puede representar una clase bimodal.</strong> El ajuste ubica su media en el valle entre los dos modos, que es justo donde está el humedal, e infla la varianza para cubrir ambos modos. El modelo "cree" que rural está encima del humedal.</li>
+  <li><strong>JM calculada con gaussianas no mide la superposición real, sino la de las gaussianas ajustadas.</strong> En el modo "una sola clase", la JM con la densidad real (integral numérica) sale mayor que con el ajuste gaussiano. Al dividir la clase, cada subclase es aproximadamente gaussiana, y el modelo vuelve a describir bien los datos.</li>
+</ol>
+
+<p>Valores reales de NB05 (6 features, ejercicio 1c):</p>
+<table>
+  <thead><tr><th>Par</th><th class="num">JM</th><th>Interpretación</th></tr></thead>
+  <tbody>
+    <tr><td>humedal × rural (original)</td><td class="num">1.48</td><td>moderada, errores sistemáticos</td></tr>
+    <tr><td>humedal × RA</td><td class="num">1.85</td><td>buena</td></tr>
+    <tr><td>humedal × RB</td><td class="num">1.92</td><td>excelente</td></tr>
+  </tbody>
+</table>
+<p>Los valores de la figura 4 son más bajos porque usan solo el NDVI: las otras cinco features suman direcciones de separación, como en la figura 2.</p>
+
+<!-- ===================================================================== -->
+<h2 id="s7">7. Propiedades y limitaciones</h2>
+
+<h3>Propiedades útiles</h3>
+<ul>
+  <li><strong>Simétricas:</strong> B(1,2) = B(2,1), a diferencia de la divergencia de Kullback-Leibler.</li>
+  <li><strong>Invariantes ante transformaciones lineales invertibles.</strong> Estandarizar, rotar o aplicar PCA <em>conservando todas las componentes</em> no cambia ni B ni JM. Es lo que encontraste en el ejercicio 3b: la matriz JM con las 6 componentes es idéntica a la de las 6 features. La separabilidad se pierde solo al <em>truncar</em> componentes.</li>
+  <li><strong>Agregar features nunca reduce la separabilidad verdadera</strong>, aunque con pocas muestras la estimación de la covarianza empeora.</li>
+</ul>
+
+<h3>Limitaciones</h3>
+<ul>
+  <li><strong>Supuesto gaussiano.</strong> Con la fórmula cerrada, B y JM miden la superposición <em>de las gaussianas ajustadas</em>. Clases bimodales o asimétricas (rural, el urbano con techos brillantes) quedan mal representadas (sección 6).</li>
+  <li><strong>Se calculan de a pares.</strong> Con 6 clases hay 15 pares. Un promedio puede esconder un par muy malo, por eso en el ejercicio 2b conviene mirar también el <em>mínimo</em>. Bruzzone, Roli &amp; Serpico (1995) proponen una extensión multiclase.</li>
+  <li><strong>La saturación también tiene un costo.</strong> Cerca de 2, la JM casi no distingue entre "muy bien separadas" y "perfectamente separadas". Para comparar pares que ya están por encima de 1.95, B da más resolución.</li>
+  <li><strong>Covarianzas casi singulares.</strong> Features redundantes, como NDVI y NDWI, producen determinantes cercanos a 0. <code>slogdet</code> evita el desbordamiento, pero la estimación puede ser inestable. Si algún signo da ≤ 0, la función de NB05 devuelve <code>NaN</code>.</li>
+  <li><strong>Datos de entrenamiento, no imagen.</strong> La JM se calcula con los píxeles de los ROIs: describe las clases tal como se muestrearon. Píxeles duplicados (los ROIs 0 y 30) o ROIs poco representativos sesgan las medias y covarianzas.</li>
+  <li><strong>Es una cota, no una predicción exacta.</strong> Un clasificador real (con un K-fold espacial, sobre píxeles autocorrelacionados) puede rendir peor que el clasificador de Bayes. Un clasificador no gaussiano (Random Forest) también puede separar mejor de lo que sugiere la JM gaussiana.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="s8">8. Resumen y referencias</h2>
+
+<table>
+  <thead><tr><th>Medida</th><th>Fórmula</th><th>Rango</th><th>Qué dice</th></tr></thead>
+  <tbody>
+    <tr><td>Coeficiente de Bhattacharyya</td><td>BC = ∫√(p q) dx</td><td class="nw">[0, 1]</td><td>Área compartida por las dos distribuciones. 1 = idénticas.</td></tr>
+    <tr><td>Distancia de Bhattacharyya</td><td>B = −ln BC</td><td class="nw">[0, ∞)</td><td>Para gaussianas: término de medias (Mahalanobis) + término de formas (covarianzas).</td></tr>
+    <tr><td>Jeffries-Matusita</td><td>JM = 2(1 − e<sup>−B</sup>)</td><td class="nw">[0, 2]</td><td>Versión acotada de B, que sigue mejor la exactitud de clasificación.</td></tr>
+    <tr><td>Cota de error (P₁ = P₂)</td><td>P<sub>e</sub> ≤ ½e<sup>−B</sup> = ½ − JM/4</td><td class="nw">[0, ½]</td><td>Máximo error del clasificador óptimo de Bayes.</td></tr>
+  </tbody>
+</table>
+
+<h3>Referencias</h3>
+<ul>
+  <li>Bhattacharyya, A. (1943). On a measure of divergence between two statistical populations defined by their probability distributions. <i>Bulletin of the Calcutta Mathematical Society</i>, 35, 99–109.</li>
+  <li>Kailath, T. (1967). The divergence and Bhattacharyya distance measures in signal selection. <i>IEEE Transactions on Communication Technology</i>, 15(1), 52–60.</li>
+  <li>Swain, P. H. &amp; Davis, S. M. (eds.) (1978). <i>Remote Sensing: The Quantitative Approach</i>. McGraw-Hill.</li>
+  <li>Fukunaga, K. (1990). <i>Introduction to Statistical Pattern Recognition</i> (2nd ed.), cap. 3. Academic Press.</li>
+  <li>Bruzzone, L., Roli, F. &amp; Serpico, S. B. (1995). An extension of the Jeffreys-Matusita distance to multiclass cases for feature selection. <i>IEEE Transactions on Geoscience and Remote Sensing</i>, 33(6), 1318–1321.</li>
+  <li>Richards, J. A. (2022). <i>Remote Sensing Digital Image Analysis</i> (6th ed.). Springer. (Ediciones anteriores con X. Jia.)</li>
+</ul>
+
+</main>
+
+<script>
+"use strict";
+/* ======================= utilidades ======================= */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, cls, anchor) {
+  const t = el("text", { x, y, class: cls || "tick", "text-anchor": anchor || "middle" }, parent);
+  t.textContent = s;
+  return t;
+}
+function scale(d0, d1, r0, r1) {
+  const f = v => r0 + (v - d0) * (r1 - r0) / (d1 - d0);
+  f.inv = p => d0 + (p - r0) * (d1 - d0) / (r1 - r0);
+  return f;
+}
+function niceTicks(min, max, count) {
+  const step0 = (max - min) / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const e = step0 / mag;
+  const step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
+  const out = [];
+  for (let v = Math.ceil(min / step - 1e-9) * step; v <= max + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function decimals(ticks) {
+  if (ticks.length < 2) return 0;
+  const st = ticks[1] - ticks[0];
+  return Math.max(0, -Math.floor(Math.log10(st) + 1e-9));
+}
+const gauss = (x, m, s) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+function bhat1d(m1, s1, m2, s2) {
+  const v = s1 * s1 + s2 * s2;
+  const t1 = (m1 - m2) ** 2 / (4 * v);
+  const t2 = 0.5 * Math.log(v / (2 * s1 * s2));
+  return { t1, t2, B: t1 + t2 };
+}
+const jmOf = B => 2 * (1 - Math.exp(-B));
+function integrate(f, a, b, n) {
+  const h = (b - a) / n;
+  let s = 0.5 * (f(a) + f(b));
+  for (let i = 1; i < n; i++) s += f(a + i * h);
+  return s * h;
+}
+const f = (v, d = 3) => (Number.isFinite(v) ? v.toFixed(d) : "—");
+const pct = v => (v * 100).toFixed(v < 0.01 ? 2 : 1) + "%";
+const easeInOut = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(Math.max(t, 0), 1));
+
+/* ejes con grilla horizontal recesiva y línea base */
+function drawAxes(g, o) {
+  const { X, Y, xt, yt, W, H, m, xTitle, yTitle, xd, yd } = o;
+  yt.forEach(v => {
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "gridl" }, g);
+    txt(g, m.l - 6, Y(v) + 4, v.toFixed(yd), "tick", "end");
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "base" }, g);
+  xt.forEach(v => txt(g, X(v), H - m.b + 16, v.toFixed(xd), "tick", "middle"));
+  if (xTitle) txt(g, (m.l + W - m.r) / 2, H - 4, xTitle, "atitle", "middle");
+  if (yTitle) {
+    const t = txt(g, 0, 0, yTitle, "atitle", "middle");
+    t.setAttribute("transform", `translate(12 ${(m.t + H - m.b) / 2}) rotate(-90)`);
+  }
+}
+function linePath(xs, ys, X, Y) {
+  return xs.map((x, i) => (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(ys[i]).toFixed(1)).join("");
+}
+function areaPath(xs, ys, X, Y, y0) {
+  return linePath(xs, ys, X, Y) + `L${X(xs[xs.length - 1]).toFixed(1)} ${Y(y0)}L${X(xs[0]).toFixed(1)} ${Y(y0)}Z`;
+}
+
+/* tooltip: filas [valor, etiqueta, claseDeLlave] — el valor va primero */
+function showTip(tip, svg, W, vx, vy, H, title, rows) {
+  tip.replaceChildren();
+  if (title) { const d = document.createElement("div"); d.className = "tt-title"; d.textContent = title; tip.appendChild(d); }
+  rows.forEach(([val, lab, key]) => {
+    const r = document.createElement("div"); r.className = "row";
+    if (key) { const k = document.createElement("i"); k.className = "key " + key; r.appendChild(k); }
+    const s = document.createElement("strong"); s.textContent = val; r.appendChild(s);
+    const l = document.createElement("span"); l.className = "lab"; l.textContent = lab; r.appendChild(l);
+    tip.appendChild(r);
+  });
+  tip.style.display = "block";
+  const rect = svg.getBoundingClientRect();
+  const px = vx * rect.width / W, py = vy * rect.height / H;
+  const tw = tip.offsetWidth;
+  let left = px + 14;
+  if (left + tw > rect.width) left = px - tw - 14;
+  tip.style.left = Math.max(0, left) + "px";
+  tip.style.top = Math.max(0, py - 10) + "px";
+}
+function hoverLayer(svg, tip, W, H, m, fn, withLine) {
+  const line = withLine ? el("line", { class: "xhair", y1: m.t, y2: H - m.b, visibility: "hidden" }, svg) : null;
+  const ov = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+  function move(ev) {
+    const r = svg.getBoundingClientRect();
+    const vx = (ev.clientX - r.left) * W / r.width, vy = (ev.clientY - r.top) * H / r.height;
+    const info = fn(vx, vy);
+    if (line) { line.setAttribute("x1", info.x); line.setAttribute("x2", info.x); line.setAttribute("visibility", "visible"); }
+    showTip(tip, svg, W, vx, vy, H, info.title, info.rows);
+  }
+  function hide() { tip.style.display = "none"; if (line) line.setAttribute("visibility", "hidden"); }
+  ov.addEventListener("pointermove", move);
+  ov.addEventListener("pointerdown", move);
+  ov.addEventListener("pointerleave", hide);
+}
+/* animación genérica cancelable */
+function animator() {
+  let id = null;
+  return {
+    run(dur, step) {
+      this.stop();
+      const t0 = performance.now();
+      const tick = now => { const t = (now - t0) / dur; step(Math.min(t, 1)); if (t < 1) id = requestAnimationFrame(tick); else id = null; };
+      id = requestAnimationFrame(tick);
+    },
+    stop() { if (id) cancelAnimationFrame(id); id = null; }
+  };
+}
+
+const bus = {};
+
+/* ======================= Figura 3 (JM vs B) ======================= */
+(function () {
+  const W = 760, H = 280, m = { l: 48, r: 16, t: 14, b: 40 };
+  const svg = document.getElementById("f2svg"), tip = document.getElementById("f2tip");
+  const X = scale(0, 6, m.l, W - m.r), Y = scale(0, 2, H - m.b, m.t);
+  let curB = null;
+  const bands = [[0, 1, "muy confundidas", "bandA", "r"], [1, 1.7, "separabilidad moderada", "bandB", "r"],
+                 [1.7, 1.9, "buena", "bandA", "r"], [1.9, 2, "excelente", "bandB", "l"]];
+  function render() {
+    svg.replaceChildren();
+    bands.forEach(([a, b, lab, cls, side]) => {
+      el("rect", { x: m.l, y: Y(b), width: W - m.l - m.r, height: Y(a) - Y(b), class: cls }, svg);
+      const x = side === "r" ? W - m.r - 8 : m.l + 8;
+      txt(svg, x, (Y(a) + Y(b)) / 2 + 4, lab, "lbl2", side === "r" ? "end" : "start");
+    });
+    drawAxes(svg, { X, Y, xt: [0, 1, 2, 3, 4, 5, 6], yt: [0, 0.5, 1, 1.5, 2], W, H, m, xTitle: "Distancia de Bhattacharyya B", yTitle: "JM", xd: 0, yd: 1 });
+    const xs = []; for (let i = 0; i <= 300; i++) xs.push(6 * i / 300);
+    el("path", { d: linePath(xs, xs.map(jmOf), X, Y), class: "c1" }, svg);
+    if (curB !== null) {
+      const b = Math.min(curB, 6), j = jmOf(curB);
+      el("line", { x1: X(b), x2: X(b), y1: Y(j), y2: H - m.b, class: "guide" }, svg);
+      el("line", { x1: m.l, x2: X(b), y1: Y(j), y2: Y(j), class: "guide" }, svg);
+      el("circle", { cx: X(b), cy: Y(j), r: 6, class: "marker" }, svg);
+      const s = curB > 6 ? `B = ${f(curB, 2)} (fuera de escala) · JM = ${f(j)}` : `B = ${f(curB, 2)} · JM = ${f(j)}`;
+      const right = X(b) < W - 230;
+      txt(svg, X(b) + (right ? 10 : -10), Y(j) + (j > 1.6 ? 18 : -10), s, "lbl", right ? "start" : "end");
+    }
+    hoverLayer(svg, tip, W, H, m, vx => {
+      const B = Math.min(6, Math.max(0, X.inv(vx)));
+      const bc = Math.exp(-B);
+      return {
+        x: X(B), title: `B = ${f(B, 2)}`,
+        rows: [[f(jmOf(B)), "JM", "k1"], [f(bc), "BC = e^−B", null],
+               [pct(0.5 * (1 - Math.sqrt(1 - bc * bc))) + " – " + pct(0.5 * bc), "error de Bayes (P₁ = P₂)", null]]
+      };
+    }, true);
+  }
+  bus.setB = b => { curB = b; render(); };
+  render();
+})();
+
+/* ======================= Figura 1 ======================= */
+(function () {
+  const W = 760, H = 300, m = { l: 48, r: 16, t: 26, b: 40 };
+  const svg = document.getElementById("f1svg"), tip = document.getElementById("f1tip");
+  const D0 = -5, D1 = 9;
+  const X = scale(D0, D1, m.l, W - m.r);
+  const DEF = { m1: 0, s1: 1, m2: 2.5, s2: 1 };
+  const S = { ...DEF };
+  const keys = ["m1", "s1", "m2", "s2"];
+  const anim = animator();
+  keys.forEach(k => document.getElementById("f1-" + k).addEventListener("input", e => { anim.stop(); S[k] = +e.target.value; render(); }));
+  document.getElementById("f1-reset").onclick = () => { anim.stop(); Object.assign(S, DEF); render(); };
+  document.getElementById("f1-a1").onclick = () => {
+    Object.assign(S, { m1: 0, s1: 1, s2: 1 });
+    anim.run(6000, t => { S.m2 = 6 * easeInOut(t); render(); });
+  };
+  document.getElementById("f1-a2").onclick = () => {
+    Object.assign(S, { m1: 1.5, m2: 1.5, s1: 1 });
+    anim.run(5000, t => { S.s2 = 1 + 2 * easeInOut(t); render(); });
+  };
+  const xs = []; for (let i = 0; i <= 700; i++) xs.push(D0 + (D1 - D0) * i / 700);
+
+  function render() {
+    keys.forEach(k => {
+      document.getElementById("f1-" + k).value = S[k];
+      document.getElementById("f1-" + k + "-v").textContent = S[k].toFixed(2);
+    });
+    svg.replaceChildren();
+    const p = xs.map(x => gauss(x, S.m1, S.s1)), q = xs.map(x => gauss(x, S.m2, S.s2));
+    const o = p.map((v, i) => Math.sqrt(v * q[i]));
+    const ymax = Math.max(gauss(0, 0, S.s1), gauss(0, 0, S.s2)) * 1.12;
+    const Y = scale(0, ymax, H - m.b, m.t);
+    const yt = niceTicks(0, ymax, 4);
+    drawAxes(svg, { X, Y, xt: niceTicks(D0, D1, 8), yt, W, H, m, xTitle: "valor de la feature x", yTitle: "densidad", xd: 0, yd: decimals(yt) });
+    el("path", { d: areaPath(xs, o, X, Y, 0), class: "ov" }, svg);
+    el("path", { d: linePath(xs, p, X, Y), class: "c1" }, svg);
+    el("path", { d: linePath(xs, q, X, Y), class: "c2" }, svg);
+    // etiquetas directas sobre los picos
+    const x1 = X(S.m1), y1 = Y(gauss(0, 0, S.s1)), x2 = X(S.m2), y2 = Y(gauss(0, 0, S.s2));
+    const close = Math.abs(x1 - x2) < 110;
+    txt(svg, x1 - (close ? 8 : 0), y1 - 8, "clase 1", "lbl", close ? "end" : "middle");
+    txt(svg, x2 + (close ? 8 : 0), y2 - 8, "clase 2", "lbl", close ? "start" : "middle");
+
+    const r = bhat1d(S.m1, S.s1, S.m2, S.s2);
+    const bc = integrate(x => Math.sqrt(gauss(x, S.m1, S.s1) * gauss(x, S.m2, S.s2)), -25, 30, 6000);
+    document.getElementById("f1-bc").textContent = f(bc);
+    document.getElementById("f1-t1").textContent = f(r.t1);
+    document.getElementById("f1-t2").textContent = f(r.t2);
+    document.getElementById("f1-b").textContent = f(r.B);
+    document.getElementById("f1-eb").textContent = f(Math.exp(-r.B));
+    document.getElementById("f1-jm").textContent = f(jmOf(r.B));
+    if (bus.setB) bus.setB(r.B);
+
+    hoverLayer(svg, tip, W, H, m, vx => {
+      const x = Math.min(D1, Math.max(D0, X.inv(vx)));
+      const a = gauss(x, S.m1, S.s1), b = gauss(x, S.m2, S.s2);
+      return { x: X(x), title: `x = ${f(x, 2)}`, rows: [[f(a), "p(x)", "k1"], [f(b), "q(x)", "k2"], [f(Math.sqrt(a * b)), "√(p·q)", "k3"]] };
+    }, true);
+  }
+  render();
+})();
+
+/* ======================= Figura 2 (2D, Mahalanobis) ======================= */
+(function () {
+  const W = 520, H = 390;
+  const svg = document.getElementById("f3svg"), tip = document.getElementById("f3tip");
+  const X = scale(-6, 6, 0, W), Y = scale(-4.5, 4.5, H, 0);
+  const DEF = { d: 3, th: 0, r: 9 };
+  const S = { ...DEF };
+  const anim = animator();
+  ["d", "th", "r"].forEach(k => document.getElementById("f3-" + k).addEventListener("input", e => { anim.stop(); S[k] = +e.target.value; render(); }));
+  document.getElementById("f3-reset").onclick = () => { anim.stop(); Object.assign(S, DEF); render(); };
+  document.getElementById("f3-a1").onclick = () => anim.run(7000, t => { S.th = 180 * easeInOut(t); render(); });
+
+  // normales estándar con semilla fija (mulberry32 + Box-Muller)
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function normals(n, seed) {
+    const R = rng(seed), out = [];
+    for (let i = 0; i < n; i++) { const u = 1 - R(), v = R(); const rad = Math.sqrt(-2 * Math.log(u)); out.push([rad * Math.cos(2 * Math.PI * v), rad * Math.sin(2 * Math.PI * v)]); }
+    return out;
+  }
+  const Z1 = normals(170, 7), Z2 = normals(170, 42);
+
+  function render() {
+    document.getElementById("f3-d").value = S.d; document.getElementById("f3-d-v").textContent = S.d.toFixed(2);
+    document.getElementById("f3-th").value = S.th; document.getElementById("f3-th-v").textContent = Math.round(S.th) + "°";
+    document.getElementById("f3-r").value = S.r; document.getElementById("f3-r-v").textContent = S.r.toFixed(1) + "×";
+    svg.replaceChildren();
+    const a = Math.sqrt(Math.sqrt(S.r)), b = 1 / a;   // a²/b² = r (cociente de varianzas); det Σ = (ab)² = 1
+    const th = S.th * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+    const mu1 = [-S.d / 2, 0], mu2 = [S.d / 2, 0];
+    const tf = (mu, z) => [mu[0] + c * a * z[0] - s * b * z[1], mu[1] + s * a * z[0] + c * b * z[1]];
+    for (let v = -6; v <= 6; v++) el("line", { x1: X(v), x2: X(v), y1: 0, y2: H, class: "gridl" }, svg);
+    for (let v = -4; v <= 4; v++) el("line", { x1: 0, x2: W, y1: Y(v), y2: Y(v), class: "gridl" }, svg);
+    el("line", { x1: 0, x2: W, y1: Y(0), y2: Y(0), class: "base" }, svg);
+    el("line", { x1: X(0), x2: X(0), y1: 0, y2: H, class: "base" }, svg);
+    Z1.forEach(z => { const p = tf(mu1, z); el("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3, class: "p1" }, svg); });
+    Z2.forEach(z => { const p = tf(mu2, z); el("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3, class: "p2" }, svg); });
+    [[mu1, "c1"], [mu2, "c2"]].forEach(([mu, cls]) => {
+      [1, 2].forEach(k => {
+        const pts = [];
+        for (let i = 0; i <= 120; i++) { const ph = 2 * Math.PI * i / 120; const p = tf(mu, [k * Math.cos(ph), k * Math.sin(ph)]); pts.push(X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)); }
+        el("polyline", { points: pts.join(" "), class: cls + (k === 2 ? " dash" : "") }, svg);
+      });
+    });
+    [mu1, mu2].forEach(mu => {
+      el("line", { x1: X(mu[0]) - 6, x2: X(mu[0]) + 6, y1: Y(mu[1]) - 6, y2: Y(mu[1]) + 6, class: "mean" }, svg);
+      el("line", { x1: X(mu[0]) - 6, x2: X(mu[0]) + 6, y1: Y(mu[1]) + 6, y2: Y(mu[1]) - 6, class: "mean" }, svg);
+    });
+    if (S.d > 0.3) {
+      el("line", { x1: X(mu1[0]) + 8, x2: X(mu2[0]) - 8, y1: Y(0) - 14, y2: Y(0) - 14, class: "arrow" }, svg);
+      txt(svg, X(0), Y(0) - 20, `d = ${S.d.toFixed(2)}`, "lbl", "middle");
+    }
+    // Mahalanobis: δᵀ Σ⁻¹ δ con Σ = R diag(a², b²) Rᵀ
+    const dm = (p, mu) => { const dx = p[0] - mu[0], dy = p[1] - mu[1]; const u = c * dx + s * dy, v = -s * dx + c * dy; return Math.sqrt(u * u / (a * a) + v * v / (b * b)); };
+    const DM = dm(mu2, mu1), B = DM * DM / 8;
+    document.getElementById("f3-de").textContent = f(S.d, 2);
+    document.getElementById("f3-dm").textContent = f(DM, 2);
+    document.getElementById("f3-b").textContent = f(B);
+    document.getElementById("f3-jm").textContent = f(jmOf(B));
+
+    hoverLayer(svg, tip, W, H, { l: 0, r: 0, t: 0, b: 0 }, (vx, vy) => {
+      const p = [X.inv(vx), Y.inv(vy)];
+      const d1 = dm(p, mu1), d2 = dm(p, mu2);
+      return { title: "Mahalanobis desde el cursor", rows: [[f(d1, 2), "a la clase 1", "k1"], [f(d2, 2), "a la clase 2", "k2"],
+               [d1 < d2 ? "clase 1" : d2 < d1 ? "clase 2" : "empate", "más probable", null]] };
+    }, false);
+  }
+  render();
+})();
+
+/* ======================= Figura 4 (rural) ======================= */
+(function () {
+  const W = 760, H = 280, m = { l: 48, r: 16, t: 26, b: 40 };
+  const svg = document.getElementById("f4svg"), tip = document.getElementById("f4tip");
+  const X = scale(0, 0.8, m.l, W - m.r);
+  const HU = { m: 0.437, s: 0.065 };
+  const nRA = 3805, nRB = 4630;
+  const RA = { m: 0.552, s: 0.05, w: nRA / (nRA + nRB) }, RB = { m: 0.27, s: 0.045, w: nRB / (nRA + nRB) };
+  const mix = x => RA.w * gauss(x, RA.m, RA.s) + RB.w * gauss(x, RB.m, RB.s);
+  const fitM = RA.w * RA.m + RB.w * RB.m;
+  const fitS = Math.sqrt(RA.w * (RA.s ** 2 + RA.m ** 2) + RB.w * (RB.s ** 2 + RB.m ** 2) - fitM ** 2);
+  let mode = "one";
+  const b1 = document.getElementById("f4-one"), b2 = document.getElementById("f4-two");
+  b1.onclick = () => { mode = "one"; render(); };
+  b2.onclick = () => { mode = "two"; render(); };
+  const xs = []; for (let i = 0; i <= 500; i++) xs.push(0.8 * i / 500);
+
+  function legend(items) {
+    const L = document.getElementById("f4-legend"); L.replaceChildren();
+    items.forEach(([cls, lab]) => { const s = document.createElement("span"); const k = document.createElement("i"); k.className = "key " + cls; s.appendChild(k); s.appendChild(document.createTextNode(lab)); L.appendChild(s); });
+  }
+  function readout(items) {
+    const R = document.getElementById("f4-readout"); R.replaceChildren();
+    items.forEach(([k, v]) => { const d = document.createElement("div"); d.className = "stat"; const a = document.createElement("div"); a.className = "k"; a.textContent = k; const b = document.createElement("div"); b.className = "v"; b.textContent = v; d.append(a, b); R.appendChild(d); });
+  }
+  function render() {
+    b1.setAttribute("aria-pressed", mode === "one"); b2.setAttribute("aria-pressed", mode === "two");
+    svg.replaceChildren();
+    const h = xs.map(x => gauss(x, HU.m, HU.s));
+    let series, ymax;
+    if (mode === "one") {
+      const mx = xs.map(mix), fit = xs.map(x => gauss(x, fitM, fitS));
+      series = { mx, fit };
+      ymax = Math.max(...h, ...mx) * 1.12;
+    } else {
+      // cada subclase se dibuja como densidad propia (área 1)
+      series = { ra: xs.map(x => gauss(x, RA.m, RA.s)), rb: xs.map(x => gauss(x, RB.m, RB.s)) };
+      ymax = Math.max(...h, ...series.ra, ...series.rb) * 1.12;
+    }
+    const Y = scale(0, ymax, H - m.b, m.t);
+    const yt = niceTicks(0, ymax, 4);
+    drawAxes(svg, { X, Y, xt: niceTicks(0, 0.8, 8), yt, W, H, m, xTitle: "NDVI", yTitle: "densidad", xd: 1, yd: 0 });
+    if (mode === "one") {
+      el("path", { d: areaPath(xs, series.mx, X, Y, 0), class: "an" }, svg);
+      el("path", { d: linePath(xs, series.mx, X, Y), class: "cn" }, svg);
+      el("path", { d: linePath(xs, series.fit, X, Y), class: "cn dash" }, svg);
+      el("path", { d: linePath(xs, h, X, Y), class: "c1" }, svg);
+      txt(svg, X(HU.m), Y(gauss(0, 0, HU.s)) - 8, "humedal", "lbl");
+      txt(svg, X(RB.m), Y(mix(RB.m)) - 8, "rural (modo bajo)", "lbl");
+      txt(svg, X(RA.m) + 40, Y(mix(RA.m)) - 8, "rural (modo alto)", "lbl", "start");
+      txt(svg, X(fitM - 1.6 * fitS) - 4, Y(gauss(fitM - 1.6 * fitS, fitM, fitS)) - 4, "ajuste gaussiano", "lbl2", "end");
+      legend([["k1", "humedal"], ["fill kn", "rural: densidad real (bimodal)"], ["kn dash", "rural: gaussiana ajustada (lo que usa la JM)"]]);
+      const g = bhat1d(HU.m, HU.s, fitM, fitS);
+      const bcReal = integrate(x => Math.sqrt(gauss(x, HU.m, HU.s) * mix(x)), -0.6, 1.6, 6000);
+      readout([["JM humedal × rural (ajuste gaussiano, como NB05)", f(jmOf(g.B))],
+               ["  término de medias", f(g.t1)], ["  término de formas", f(g.t2)],
+               ["JM humedal × rural (densidad real, integral numérica)", f(2 * (1 - bcReal))]]);
+      document.getElementById("f4-cap").textContent =
+        `La gaussiana ajustada a rural tiene media ${fitM.toFixed(3)} (casi la del humedal, ${HU.m}) y un desvío de ${fitS.toFixed(3)}, inflado para cubrir los dos modos. Casi toda su B viene del término de formas: la gaussiana predice mucha más superposición con el humedal que la densidad real.`;
+    } else {
+      el("path", { d: linePath(xs, series.rb, X, Y), class: "c3" }, svg);
+      el("path", { d: linePath(xs, series.ra, X, Y), class: "c2" }, svg);
+      el("path", { d: linePath(xs, h, X, Y), class: "c1" }, svg);
+      txt(svg, X(HU.m) - 6, Y(gauss(0, 0, HU.s)) - 8, "humedal", "lbl", "end");
+      txt(svg, X(RA.m) + 6, Y(gauss(0, 0, RA.s)) - 8, "RA", "lbl", "start");
+      txt(svg, X(RB.m), Y(gauss(0, 0, RB.s)) - 8, "RB", "lbl");
+      legend([["k1", "humedal"], ["k2", "RA (rural, NDVI alto)"], ["k3", "RB (rural, NDVI bajo)"]]);
+      const a = bhat1d(HU.m, HU.s, RA.m, RA.s), b = bhat1d(HU.m, HU.s, RB.m, RB.s);
+      readout([["JM humedal × RA", f(jmOf(a.B))], ["JM humedal × RB", f(jmOf(b.B))],
+               ["término de medias (× RA / × RB)", f(a.t1, 2) + " / " + f(b.t1, 2)], ["término de formas (× RA / × RB)", f(a.t2, 2) + " / " + f(b.t2, 2)]]);
+      document.getElementById("f4-cap").textContent =
+        "Cada subclase es unimodal y la gaussiana la describe bien. Ahora la B viene del término de medias: los centros están lejos del humedal comparados con la dispersión. RB queda más separada que RA, que comparte con el humedal la vegetación activa, igual que en los valores reales de NB05.";
+    }
+    hoverLayer(svg, tip, W, H, m, vx => {
+      const x = Math.min(0.8, Math.max(0, X.inv(vx)));
+      const rows = [[f(gauss(x, HU.m, HU.s), 2), "humedal", "k1"]];
+      if (mode === "one") { rows.push([f(mix(x), 2), "rural real", "kn"], [f(gauss(x, fitM, fitS), 2), "rural ajustada", "kn dash"]); }
+      else { rows.push([f(gauss(x, RA.m, RA.s), 2), "RA", "k2"], [f(gauss(x, RB.m, RB.s), 2), "RB", "k3"]); }
+      return { x: X(x), title: `NDVI = ${f(x, 2)}`, rows };
+    }, true);
+  }
+  render();
+})();
+</script>
+</body>
+</html>
